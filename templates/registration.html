@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Visitor Registration | VISITGUARD AI</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<div class="sidebar">
+
+    <h2>VISITGUARD AI</h2>
+
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('registration') }}" class="active">Registration</a>
+    <a href="{{ url_for('visitors') }}">Visitors</a>
+    <a href="{{ url_for('monitoring') }}">Monitoring</a>
+    <a href="{{ url_for('logout') }}">Logout</a>
+
+</div>
+
+
+<div class="main-content">
+
+    <h1>Visitor Registration</h1>
+
+    <p class="subtitle">
+        Register a visitor and generate a unique QR credential.
+    </p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="message {{ category }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+
+    <div class="form-card">
+
+        <form method="POST">
+
+            <label>Visitor Name</label>
+            <input type="text" name="name" required>
+
+            <label>Mobile Number</label>
+            <input type="tel"
+                   name="mobile"
+                   maxlength="10"
+                   pattern="[0-9]{10}"
+                   required>
+
+            <label>Purpose of Visit</label>
+            <input type="text" name="purpose" required>
+
+            <label>Person to Meet / Host</label>
+            <input type="text" name="host" required>
+
+            <button type="submit" class="primary-btn">
+                Register Visitor & Generate QR
+            </button>
+
+        </form>
+
+    </div>
+
+
+    {% if qr_image %}
+
+    <div class="qr-result">
+
+        <h2>Registration Successful!</h2>
+
+        <p>Visitor: <strong>{{ visitor_name }}</strong></p>
+
+        <img
+            src="{{ url_for('static', filename='qr_codes/' + qr_image) }}"
+            alt="Visitor QR Code"
+            width="200"
+        >
+
+        <p>Unique QR credential generated.</p>
+
+        <a
+            class="primary-btn"
+            href="{{ url_for('static', filename='qr_codes/' + qr_image) }}"
+            download>
+            Download QR Code
+        </a>
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>

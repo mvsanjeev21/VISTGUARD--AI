@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <title>Device Monitoring | VISITGUARD AI</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<div class="sidebar">
+
+    <h2>VISITGUARD AI</h2>
+
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('registration') }}">Registration</a>
+    <a href="{{ url_for('visitors') }}">Visitors</a>
+    <a href="{{ url_for('monitoring') }}" class="active">Monitoring</a>
+    <a href="{{ url_for('logout') }}">Logout</a>
+
+</div>
+
+
+<div class="main-content">
+
+    <h1>Hardware Monitoring</h1>
+
+    <p class="subtitle">
+        Monitor the communication and status of connected hardware.
+    </p>
+
+    <div class="notice">
+        Hardware status will show verified connection information
+        after the ESP32 monitoring integration is implemented.
+        No physical device connection is currently assumed.
+    </div>
+
+
+    <h2>Individual Device Status</h2>
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Device</th>
+                    <th>Status</th>
+                    <th>Last Updated</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for device in devices %}
+
+                <tr>
+                    <td>{{ device.device_name }}</td>
+                    <td>{{ device.status }}</td>
+                    <td>{{ device.last_updated }}</td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="3">
+                        No hardware connection records available yet.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <h2>System Alerts</h2>
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Alert</th>
+                    <th>Severity</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for alert in alerts %}
+
+                <tr>
+                    <td>{{ alert.message }}</td>
+                    <td>{{ alert.severity }}</td>
+                    <td>{{ alert.created_at }}</td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="3">No alerts available.</td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+</body>
+</html>

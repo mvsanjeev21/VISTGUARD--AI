@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <title>Dashboard | VISITGUARD AI</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<div class="sidebar">
+
+    <h2>VISITGUARD AI</h2>
+
+    <a href="{{ url_for('dashboard') }}" class="active">Dashboard</a>
+    <a href="{{ url_for('registration') }}">Registration</a>
+    <a href="{{ url_for('visitors') }}">Visitors</a>
+    <a href="{{ url_for('monitoring') }}">Monitoring</a>
+    <a href="{{ url_for('logout') }}">Logout</a>
+
+</div>
+
+
+<div class="main-content">
+
+    <h1>Campus Security Dashboard</h1>
+
+    <p class="subtitle">
+        Smart Visitor Registration and Entry Monitoring System
+    </p>
+
+
+    <div class="stats-container">
+
+        <div class="stat-card blue">
+            <h3>Total Visitors</h3>
+            <h1>{{ total_visitors }}</h1>
+        </div>
+
+        <div class="stat-card green">
+            <h3>Currently Inside</h3>
+            <h1>{{ inside_visitors }}</h1>
+        </div>
+
+        <div class="stat-card orange">
+            <h3>Currently Outside</h3>
+            <h1>{{ outside_visitors }}</h1>
+        </div>
+
+    </div>
+
+
+    <div class="section-heading">
+
+        <h2>Recent Entry / Exit Activity</h2>
+
+        <a href="{{ url_for('visitors') }}" class="primary-btn">
+            Manage Visitors
+        </a>
+
+    </div>
+
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+
+                <tr>
+                    <th>Visitor</th>
+                    <th>Action</th>
+                    <th>Identification</th>
+                    <th>Date & Time</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for log in recent_logs %}
+
+                <tr>
+
+                    <td>{{ log.name }}</td>
+                    <td>{{ log.action }}</td>
+                    <td>{{ log.identification_method }}</td>
+                    <td>{{ log.timestamp }}</td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="4">No activity recorded yet.</td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+</body>
+</html>

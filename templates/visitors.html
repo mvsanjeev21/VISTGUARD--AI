@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <title>Visitor Records | VISITGUARD AI</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<div class="sidebar">
+
+    <h2>VISITGUARD AI</h2>
+
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('registration') }}">Registration</a>
+    <a href="{{ url_for('visitors') }}" class="active">Visitors</a>
+    <a href="{{ url_for('monitoring') }}">Monitoring</a>
+    <a href="{{ url_for('logout') }}">Logout</a>
+
+</div>
+
+
+<div class="main-content">
+
+    <h1>Visitor Records</h1>
+
+    <p class="subtitle">
+        View and manage registered visitors.
+    </p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="message {{ category }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+
+    <form method="GET" class="search-form">
+
+        <input
+            type="text"
+            name="search"
+            placeholder="Search by name, mobile or host"
+            value="{{ search }}"
+        >
+
+        <button type="submit" class="primary-btn">
+            Search
+        </button>
+
+    </form>
+
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Mobile</th>
+                    <th>Purpose</th>
+                    <th>Host</th>
+                    <th>Credential</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for visitor in visitors %}
+
+                <tr>
+
+                    <td>{{ visitor.id }}</td>
+                    <td>{{ visitor.name }}</td>
+                    <td>{{ visitor.mobile }}</td>
+                    <td>{{ visitor.purpose }}</td>
+                    <td>{{ visitor.host }}</td>
+                    <td>{{ visitor.credential_type }}</td>
+
+                    <td>
+                        <span class="status {{ visitor.current_status|lower }}">
+                            {{ visitor.current_status }}
+                        </span>
+                    </td>
+
+                    <td>
+
+                        <form
+                            method="POST"
+                            action="{{ url_for('toggle_status', visitor_id=visitor.id) }}"
+                        >
+
+                            <button type="submit" class="small-btn">
+
+                                {% if visitor.current_status == "OUTSIDE" %}
+                                    Mark Entry
+                                {% else %}
+                                    Mark Exit
+                                {% endif %}
+
+                            </button>
+
+                        </form>
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="8">No visitors found.</td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+</body>
+</html>

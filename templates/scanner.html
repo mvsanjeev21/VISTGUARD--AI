@@ -1,0 +1,160 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VISITGUARD AI - Scanner</title>
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f6fc;
+            text-align: center;
+            padding: 25px;
+        }
+
+        .scanner-box {
+            max-width: 550px;
+            margin: auto;
+            padding: 25px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px #0001;
+        }
+
+        h2 { color: #123b70; }
+
+        #reader {
+            width: 100%;
+            margin: 20px auto;
+        }
+
+        #message {
+            padding: 12px;
+            border-radius: 8px;
+            background: #eef3f8;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: 0;
+            border-radius: 7px;
+            background: #1455a0;
+            color: white;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="scanner-box">
+        <h2>VISITGUARD AI</h2>
+        <h3>Common ID Scanning</h3>
+
+        <div id="reader"></div>
+
+        <p id="message">Initializing camera...</p>
+
+        <button onclick="startScanner()">Restart Camera</button>
+    </div>
+
+    <script>
+        let scanner = null;
+        let isProcessing = false;
+
+        async function startScanner() {
+            const message = document.getElementById("message");
+
+            if (typeof Html5Qrcode === "undefined") {
+                message.innerText =
+                    "Scanner library failed to load. Check your internet connection.";
+                return;
+            }
+
+            message.innerText = "Requesting camera permission...";
+
+            try {
+                if (scanner) {
+                    try {
+                        await scanner.stop();
+                    } catch (e) {}
+
+                    try {
+                        scanner.clear();
+                    } catch (e) {}
+                }
+
+                scanner = new Html5Qrcode("reader");
+
+                const config = {
+                    fps: 10,
+                    qrbox: { width: 300, height: 180 },
+                    formatsToSupport: [
+                        Html5QrcodeSupportedFormats.QR_CODE,
+                        Html5QrcodeSupportedFormats.CODE_128,
+                        Html5QrcodeSupportedFormats.CODE_39,
+                        Html5QrcodeSupportedFormats.CODE_93,
+                        Html5QrcodeSupportedFormats.EAN_13,
+                        Html5QrcodeSupportedFormats.EAN_8,
+                        Html5QrcodeSupportedFormats.UPC_A,
+                        Html5QrcodeSupportedFormats.UPC_E,
+                        Html5QrcodeSupportedFormats.ITF,
+                        Html5QrcodeSupportedFormats.CODABAR
+                    ]
+                };
+
+                await scanner.start(
+                    { facingMode: "environment" },
+                    config,
+
+                    async (decodedText) => {
+                        if (isProcessing) return;
+
+                        isProcessing = true;
+                        message.innerText = "Processing scanned ID...";
+
+                        try {
+                            const response = await fetch("/api/scan", {
+                                method: "POST",
+                                headers: {
+                                    "Content-Type": "application/json"
+                                },
+                                body: JSON.stringify({
+                                    value: decodedText
+                                })
+                            });
+
+                            const result = await response.json();
+
+                            message.innerText =
+                                result.message || "Scan processed.";
+
+                        } catch (error) {
+                            message.innerText =
+                                "Server connection error.";
+                        }
+
+                        setTimeout(() => {
+                            isProcessing = false;
+                        }, 2500);
+                    },
+
+                    () => {}
+                );
+
+                message.innerText =
+                    "Camera active. Scan a QR code or supported barcode.";
+
+            } catch (error) {
+                message.innerText = "Camera error: " + error;
+            }
+        }
+
+        window.addEventListener("load", startScanner);
+    </script>
+</body>
+</html>
+```

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>VISITGUARD AI | ID Registration</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f0f6ff;
+            color: #17365d;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 550px;
+            margin: 40px auto;
+            background: white;
+            padding: 35px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0, 50, 120, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #0756a5;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            margin: 15px 0 7px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #0866c6;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 25px;
+            background: #0866c6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #064b91;
+        }
+
+        a {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+            color: #0866c6;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .notice {
+            background: #edf5ff;
+            padding: 12px;
+            border-radius: 7px;
+            font-size: 13px;
+            margin-top: 20px;
+            line-height: 1.5;
+        }
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>VISITGUARD AI</h1>
+
+    <p class="subtitle">
+        Authorized ID Registration
+    </p>
+
+    <form action="/id-register" method="POST">
+
+        <label for="name">Full Name</label>
+
+        <input
+            type="text"
+            id="name"
+            name="name"
+            placeholder="Enter full name"
+            required
+        >
+
+        <label for="credential_id">ID / Barcode Number</label>
+
+        <input
+            type="text"
+            id="credential_id"
+            name="credential_id"
+            placeholder="Enter scanned ID value"
+            required
+        >
+
+        <button type="submit">
+            Register ID
+        </button>
+
+    </form>
+
+    <div class="notice">
+        Only authorized ID records should be registered.
+        The scanned ID will be checked against the database
+        during campus entry and exit.
+    </div>
+
+    <a href="/scanner">Open Common Scanner</a>
+
+    <a href="/dashboard">Back to Dashboard</a>
+
+</div>
+
+</body>
+</html>
