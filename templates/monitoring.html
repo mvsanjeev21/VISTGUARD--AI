@@ -20,7 +20,10 @@
     <a href="{{ url_for('registration') }}">Registration</a>
     <a href="{{ url_for('visitors') }}">Visitors</a>
     <a href="{{ url_for('monitoring') }}" class="active">Monitoring</a>
-    <a href="{{ url_for('logout') }}">Logout</a>
+    <form method="POST" action="{{ url_for('logout') }}" class="sidebar-action">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Logout</button>
+    </form>
 
 </div>
 
@@ -34,9 +37,9 @@
     </p>
 
     <div class="notice">
-        Hardware status will show verified connection information
-        after the ESP32 monitoring integration is implemented.
-        No physical device connection is currently assumed.
+        ESP32 status updates when authenticated data is received. A device
+        that has not sent data for 60 seconds is marked stale. RFID and servo
+        statuses update when the corresponding values are reported.
     </div>
 
 
@@ -70,6 +73,44 @@
                     <td colspan="3">
                         No hardware connection records available yet.
                     </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <h2>Recent ESP32 Data</h2>
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Device ID</th>
+                    <th>Received</th>
+                    <th>Payload</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for event in hardware_events %}
+
+                <tr>
+                    <td>{{ event.device_id }}</td>
+                    <td>{{ event.received_at }}</td>
+                    <td><pre>{{ event.payload }}</pre></td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="3">No ESP32 data received yet.</td>
                 </tr>
 
                 {% endfor %}

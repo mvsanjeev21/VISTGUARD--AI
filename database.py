@@ -28,6 +28,7 @@ def get_connection():
     connection = sqlite3.connect(DATABASE_PATH)
 
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
 
     return connection
 
@@ -179,7 +180,24 @@ def initialize_database():
         """)
 
         # --------------------------------------
-        # 7. INITIAL DEVICE RECORDS
+        # 7. ESP32 HARDWARE EVENTS
+        # --------------------------------------
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS hardware_events (
+
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                device_id TEXT NOT NULL,
+
+                payload TEXT NOT NULL,
+
+                received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # --------------------------------------
+        # 8. INITIAL DEVICE RECORDS
         # --------------------------------------
 
         devices = [

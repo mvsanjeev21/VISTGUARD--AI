@@ -21,7 +21,10 @@
     <a href="{{ url_for('registration') }}" class="active">Registration</a>
     <a href="{{ url_for('visitors') }}">Visitors</a>
     <a href="{{ url_for('monitoring') }}">Monitoring</a>
-    <a href="{{ url_for('logout') }}">Logout</a>
+    <form method="POST" action="{{ url_for('logout') }}" class="sidebar-action">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Logout</button>
+    </form>
 
 </div>
 
@@ -46,6 +49,7 @@
     <div class="form-card">
 
         <form method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
 
             <label>Visitor Name</label>
             <input type="text" name="name" required>

@@ -109,6 +109,7 @@
     </p>
 
     <form action="/id-register" method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
 
         <label for="name">Full Name</label>
 

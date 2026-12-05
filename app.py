@@ -1,6 +1,6 @@
 from flask import (
     Flask, render_template, request,
-    redirect, url_for, session, flash, jsonify
+    redirect, url_for, session, flash, jsonify, abort
 )
 
 from database import get_connection, initialize_database
@@ -8,6 +8,12 @@ from database import get_connection, initialize_database
 import qrcode
 import uuid
 import os
+import secrets
+import json
+import math
+import re
+from functools import wraps
+from werkzeug.security import check_password_hash
 
 
 # ==========================================
@@ -16,10 +22,26 @@ import os
 
 app = Flask(__name__)
 
-app.secret_key = os.environ.get(
-    "VISITGUARD_SECRET_KEY",
-    "VISITGUARD_AI_LOCAL_DEMO_KEY"
+app.secret_key = os.environ.get("VISITGUARD_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("VISITGUARD_COOKIE_SECURE", "").lower() in {"1", "true", "yes"},
+    MAX_CONTENT_LENGTH=16 * 1024 * 1024,
+    ESP32_API_TOKEN=os.environ.get("VISITGUARD_ESP32_TOKEN"),
 )
+
+ADMIN_USERNAME = os.environ.get("VISITGUARD_ADMIN_USERNAME", "admin").strip()
+ADMIN_PASSWORD_HASH = os.environ.get("VISITGUARD_ADMIN_PASSWORD_HASH")
+ADMIN_PASSWORD = os.environ.get("VISITGUARD_ADMIN_PASSWORD")
+
+if not ADMIN_PASSWORD_HASH and not ADMIN_PASSWORD:
+    ADMIN_PASSWORD = secrets.token_urlsafe(16)
+    app.logger.warning(
+        "No VISITGUARD_ADMIN_PASSWORD configured. "
+        "Generated a startup password: %s",
+        ADMIN_PASSWORD,
+    )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -32,6 +54,56 @@ initialize_database()
 
 def admin_logged_in():
     return "admin" in session
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not admin_logged_in():
+            if request.is_json:
+                return jsonify({"ok": False, "message": "Please log in again."}), 401
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def generate_csrf_token():
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+
+@app.context_processor
+def inject_csrf_token():
+    return {"csrf_token": generate_csrf_token()}
+
+
+@app.before_request
+def csrf_protection():
+    if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+        return None
+
+    if request.path == "/api/hardware/esp32":
+        return None
+
+    session_token = session.get("csrf_token")
+    supplied_token = request.form.get("_csrf_token") or request.headers.get("X-CSRFToken")
+
+    if not session_token or not supplied_token or not secrets.compare_digest(session_token, supplied_token):
+        if request.is_json:
+            return jsonify({"ok": False, "message": "Invalid or expired security token."}), 403
+        abort(403)
+
+
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), geolocation=(), microphone=()"
+    return response
 
 
 # ==========================================
@@ -59,9 +131,16 @@ def login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
-        if username == "admin" and password == "admin123":
+        password_valid = (
+            check_password_hash(ADMIN_PASSWORD_HASH, password)
+            if ADMIN_PASSWORD_HASH
+            else secrets.compare_digest(password, ADMIN_PASSWORD or "")
+        )
+
+        if username == ADMIN_USERNAME and password_valid:
 
             session["admin"] = username
+            session["csrf_token"] = secrets.token_urlsafe(32)
 
             return redirect(url_for("dashboard"))
 
@@ -74,7 +153,7 @@ def login():
 # LOGOUT
 # ==========================================
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
 
     session.clear()
@@ -644,6 +723,173 @@ def toggle_status(visitor_id):
 # HARDWARE MONITORING
 # ==========================================
 
+@app.route("/api/hardware/esp32", methods=["POST"])
+def receive_esp32_data():
+
+    expected_token = app.config.get("ESP32_API_TOKEN")
+    supplied_token = request.headers.get("X-Device-Token", "")
+
+    if not expected_token:
+        return jsonify({
+            "ok": False,
+            "message": "ESP32 integration is not configured."
+        }), 503
+
+    if not secrets.compare_digest(supplied_token, expected_token):
+        return jsonify({
+            "ok": False,
+            "message": "Invalid device token."
+        }), 401
+
+    payload = request.get_json(silent=True)
+
+    if not isinstance(payload, dict):
+        return jsonify({
+            "ok": False,
+            "message": "A JSON object is required."
+        }), 400
+
+    device_id = payload.get("device_id", "esp32")
+    if not isinstance(device_id, str) or not device_id.strip() or len(device_id) > 64:
+        return jsonify({
+            "ok": False,
+            "message": "device_id must be a non-empty string of at most 64 characters."
+        }), 400
+    device_id = device_id.strip()
+
+    allowed_fields = {
+        "device_id", "heartbeat", "rfid_uid", "access_event",
+        "servo_status", "system_active", "sensors"
+    }
+    if set(payload) - allowed_fields:
+        return jsonify({
+            "ok": False,
+            "message": "Payload contains unsupported fields."
+        }), 400
+
+    heartbeat = payload.get("heartbeat", True)
+    if not isinstance(heartbeat, bool):
+        return jsonify({
+            "ok": False,
+            "message": "heartbeat must be a boolean."
+        }), 400
+
+    rfid_uid = payload.get("rfid_uid")
+    if rfid_uid is not None and (
+        not isinstance(rfid_uid, str) or not rfid_uid.strip() or len(rfid_uid) > 128
+    ):
+        return jsonify({
+            "ok": False,
+            "message": "rfid_uid must be a non-empty string of at most 128 characters."
+        }), 400
+
+    access_event = payload.get("access_event")
+    if access_event is not None and (
+        not isinstance(access_event, str)
+        or access_event not in {"ENTRY", "EXIT"}
+    ):
+        return jsonify({
+            "ok": False,
+            "message": "access_event must be ENTRY or EXIT."
+        }), 400
+
+    servo_status = payload.get("servo_status")
+    if servo_status is not None and (
+        not isinstance(servo_status, str) or not servo_status.strip() or len(servo_status) > 32
+    ):
+        return jsonify({
+            "ok": False,
+            "message": "servo_status must be a non-empty string of at most 32 characters."
+        }), 400
+
+    system_active = payload.get("system_active")
+    if system_active is not None and not isinstance(system_active, bool):
+        return jsonify({
+            "ok": False,
+            "message": "system_active must be a boolean."
+        }), 400
+
+    sensors = payload.get("sensors", {})
+    if not isinstance(sensors, dict) or len(sensors) > 32:
+        return jsonify({
+            "ok": False,
+            "message": "sensors must be an object with at most 32 readings."
+        }), 400
+    for name, value in sensors.items():
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name):
+            return jsonify({
+                "ok": False,
+                "message": "Sensor names must be 1-64 letters, numbers, dots, underscores, or hyphens."
+            }), 400
+        if isinstance(value, float) and not math.isfinite(value):
+            return jsonify({
+                "ok": False,
+                "message": "Sensor readings must be finite JSON values."
+            }), 400
+        if not isinstance(value, (str, int, float, bool, type(None))):
+            return jsonify({
+                "ok": False,
+                "message": "Sensor readings must be scalar JSON values."
+            }), 400
+        if isinstance(value, str) and len(value) > 128:
+            return jsonify({
+                "ok": False,
+                "message": "Text sensor readings must be at most 128 characters."
+            }), 400
+
+    if len(request.get_data()) > 8192:
+        return jsonify({
+            "ok": False,
+            "message": "Hardware payload must not exceed 8 KB."
+        }), 413
+
+    connection = get_connection()
+    try:
+        device_status = "CONNECTED" if heartbeat else "NOT CONNECTED"
+        connection.execute("""
+            UPDATE device_status
+            SET status = ?, last_updated = CURRENT_TIMESTAMP
+            WHERE device_name = 'ESP32'
+        """, (device_status,))
+
+        if rfid_uid:
+            connection.execute("""
+                UPDATE device_status
+                SET status = 'CONNECTED', last_updated = CURRENT_TIMESTAMP
+                WHERE device_name = 'RC522 RFID Reader'
+            """)
+
+        if servo_status is not None:
+            connection.execute("""
+                UPDATE device_status
+                SET status = 'CONNECTED', last_updated = CURRENT_TIMESTAMP
+                WHERE device_name = 'Servo Motor'
+            """)
+
+        connection.execute("""
+            INSERT INTO hardware_events (device_id, payload)
+            VALUES (?, ?)
+        """, (device_id, json.dumps(payload, allow_nan=False)))
+
+        connection.commit()
+        return jsonify({
+            "ok": True,
+            "message": "ESP32 data received.",
+            "device_id": device_id
+        }), 200
+
+    except Exception:
+        connection.rollback()
+        app.logger.exception("ESP32 data processing failed")
+        return jsonify({
+            "ok": False,
+            "message": "Server error while saving hardware data."
+        }), 500
+
+    finally:
+        connection.close()
+
+
 @app.route("/monitoring")
 def monitoring():
 
@@ -655,9 +901,23 @@ def monitoring():
     try:
 
         devices = connection.execute("""
-            SELECT *
+            SELECT device_name,
+                   CASE
+                       WHEN status = 'CONNECTED'
+                        AND last_updated < datetime('now', '-60 seconds')
+                       THEN 'STALE'
+                       ELSE status
+                   END AS status,
+                   last_updated
             FROM device_status
             ORDER BY device_name
+        """).fetchall()
+
+        hardware_events = connection.execute("""
+            SELECT device_id, payload, received_at
+            FROM hardware_events
+            ORDER BY id DESC
+            LIMIT 10
         """).fetchall()
 
         alerts = connection.execute("""
@@ -673,6 +933,7 @@ def monitoring():
     return render_template(
         "monitoring.html",
         devices=devices,
+        hardware_events=hardware_events,
         alerts=alerts
     )
 
@@ -684,7 +945,7 @@ def monitoring():
 if __name__ == "__main__":
 
     app.run(
-        host="127.0.0.1",
+        host=os.environ.get("VISITGUARD_HOST", "127.0.0.1"),
         port=5000,
-        debug=True
+        debug=False
     )

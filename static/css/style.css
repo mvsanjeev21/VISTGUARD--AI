@@ -46,6 +46,24 @@ body {
     color: #1769aa;
 }
 
+.sidebar-action button {
+    width: 100%;
+    color: #eaf4ff;
+    background: transparent;
+    border: 0;
+    text-align: left;
+    padding: 14px 15px;
+    margin-bottom: 10px;
+    border-radius: 9px;
+    cursor: pointer;
+    font: inherit;
+}
+
+.sidebar-action button:hover {
+    background: white;
+    color: #1769aa;
+}
+
 /* MAIN CONTENT */
 
 .main-content {
